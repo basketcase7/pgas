@@ -11,9 +11,10 @@ const Api = (() => {
   let refreshing = null;
 
   class ApiError extends Error {
-    constructor(status, body) {
+    constructor(status, body, retryAfter) {
       super((body && body.message) || ('Ошибка ' + status));
       this.status = status;
+      this.retryAfter = Number(retryAfter);
       this.code = body && body.error;
       this.body = body;
     }
@@ -42,7 +43,7 @@ const Api = (() => {
       if (await refresh()) res = await raw(method, path, opts);
     }
     const data = await parse(res);
-    if (!res.ok) throw new ApiError(res.status, data);
+    if (!res.ok) throw new ApiError(res.status, data, res.headers.get('Retry-After'));
     return { status: res.status, data, headers: res.headers };
   }
 

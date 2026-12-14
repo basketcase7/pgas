@@ -3,7 +3,7 @@
 #  Имена сервисов совпадают с контейнерами контейнерной диаграммы ЛР № 2.
 #  Запуск:  docker compose up -d --build      Остановка: docker compose down
 #  Сброс БД и всех данных в исходное состояние: docker compose down -v
-#  llm-orchestrator по условию ЛР3 не разворачивается (OP-06/OP-11 → 501).
+#  ЛР6: OP-06/OP-11 обслуживает applications-service, Ollama работает на хосте Docker Desktop.
 # =====================================================================
 name: scholarship
 

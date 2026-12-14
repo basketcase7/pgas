@@ -319,13 +319,13 @@ const pub = await req('заявитель видит баллы после пу�
 check('scores[] появились', Array.isArray(pub.data?.scores));
 
 // =====================================================================
-section('OP-13 DELETE /applications/{id} и OP-06/OP-11 (501)');
+section('OP-13 DELETE /applications/{id} и OP-06/OP-11');
 await req('отзыв чужой заявки → 404', 404, 'DELETE', `/applications/${NEW}`, { token: T.stud002 });
 await req('отзыв своей поданной заявки', 204, 'DELETE', `/applications/${NEW}`, { token: T.stud001 });
 await req('повторный DELETE — идемпотентен', 204, 'DELETE', `/applications/${NEW}`, { token: T.stud001 });
 await req('отзыв одобренной заявки → 409', 409, 'DELETE', `/applications/${ID.e01}`, { token: T.stud001 });
-await req('OP-06 проверка полноты — заглушка 501', 501, 'POST', `/applications/${ID.e01}/completeness-check`, { token: T.stud001, headers: { 'Idempotency-Key': randomUUID() } });
-await req('OP-11 отчёт о полноте — заглушка 501', 501, 'GET', `/applications/${ID.e01}/completeness-check`, { token: T.stud001 });
+await req('OP-06 проверка полноты', 202, 'POST', `/applications/${ID.e01}/completeness-check`, { token: T.stud001, headers: { 'Idempotency-Key': randomUUID() } });
+await req('OP-11 состояние проверки', 200, 'GET', `/applications/${ID.e01}/completeness-check`, { token: T.stud001 });
 
 // =====================================================================
 section('OP-08 обновление с ротацией и OP-15 выход');

@@ -103,10 +103,14 @@ Content-Type: application/json
  "entries": [{"application_id": "e0000000-0000-4000-8000-000000000004", "amount": 12000},
              {"application_id": "e0000000-0000-4000-8000-000000000005", "amount": 9000.50}]}
 
-### OP-06 проверка полноты → 501
+### OP-06 проверка полноты → 202
 POST {{api}}/applications/e0000000-0000-4000-8000-000000000001/completeness-check
 Authorization: Bearer {{stud}}
 Idempotency-Key: 6f1c2a4e-1111-4b6c-9c55-000000000005
+
+### OP-11 состояние и отчёт
+GET {{api}}/applications/e0000000-0000-4000-8000-000000000001/completeness-check
+Authorization: Bearer {{stud}}
 
 ### OP-09 восстановление доступа (ответ одинаковый для любого адреса)
 POST {{api}}/auth/password-reset

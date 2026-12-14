@@ -6,6 +6,10 @@ Apache Kafka, Redis, S3-хранилище (SeaweedFS), OpenLDAP (заглушк
 
 Отличия от проекта — [docs/discrepancies.md](docs/discrepancies.md), карта кода — [docs/code-map.md](docs/code-map.md).
 
+## ЛР №6
+
+[Проверка полноты заявки с локальной Qwen: запуск, примеры и ограничения](docs/lab6.md).
+
 ## Требования к компьютеру
 
 * Docker Desktop (Engine 24+) с Docker Compose v2; 8 ГБ ОЗУ (системе нужно около 4 ГБ), 6 ГБ на диске.
