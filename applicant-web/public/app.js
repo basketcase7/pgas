@@ -194,6 +194,55 @@ async function appPage(id) {
     try { await fn(); } catch (err) { out.append(errorBox(err)); }
   } }, label);
 
+  const report = h('div', { 'aria-live': 'polite' });
+  const path = `/api/v1/applications/${a.id}/completeness-check`;
+  const check = h('button', { class: 'secondary', onclick: () => showCheck(false) }, 'Проверить полноту (модель)');
+  const refreshCheck = h('button', { class: 'secondary', hidden: true, onclick: () => showCheck(true) }, 'Проверить актуальные данные');
+
+  async function showCheck(refresh, readOnly = false) {
+    if (check.disabled) return;
+    check.disabled = refreshCheck.disabled = true;
+    const status = h('p', {}, 'Ищем последнюю проверку…');
+    out.replaceChildren(status);
+    try {
+      let data;
+      if (!refresh) {
+        try { data = (await Api.call('GET', path)).data; }
+        catch (err) { if (err.status !== 404) throw err; }
+      }
+      if (readOnly && !data) { status.remove(); return; }
+      if (!data || (data.state === 'failed' && !readOnly) || refresh) {
+        status.textContent = 'Отправляем заявку на проверку полноты…';
+        data = (await Api.call('POST', path, { headers: { 'Idempotency-Key': Api.uuid() } })).data;
+      }
+      while (data.state === 'queued' || data.state === 'running') {
+        status.textContent = data.state === 'queued' ? 'Заявка в очереди на проверку…' : 'Qwen проверяет заявку…';
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        if (!report.isConnected) return;
+        data = (await Api.call('GET', path)).data;
+      }
+      if (data.state === 'failed') throw new Error(data.message);
+      const result = data.result;
+      const findings = (title, items) => h('div', {}, h('strong', {}, title),
+        items.length ? h('ul', {}, ...items.map(text => h('li', {}, text))) : h('p', {}, 'Модель замечаний не указала.'));
+      status.remove();
+      refreshCheck.hidden = false;
+      check.textContent = 'Показать последний отчёт';
+      report.replaceChildren(h('h3', {}, 'Последний отчёт о полноте'),
+        findings('Недостающие подтверждения', result.missing_documents),
+        findings('Расхождения и неясности', result.contradictions),
+        h('p', {}, 'Уверенность по оценке модели: ' + Math.round(result.confidence * 100) + ' %.'),
+        h('p', { class: 'muted' }, 'Модель видит только типы вложений. Документы проверяет сотрудник, решение принимает комиссия.'));
+    } catch (err) {
+      if (err.status === 429 && err.retryAfter > 0) {
+        const time = new Date(Date.now() + err.retryAfter * 1000).toLocaleTimeString('ru-RU');
+        status.textContent = 'Достигнут лимит запросов. Попробуйте снова после ' + time + '.';
+      } else {
+        status.replaceChildren(errorBox(err));
+      }
+    } finally { check.disabled = refreshCheck.disabled = false; }
+  }
+
   const actions = h('div', {},
     a.status === 'draft' ? act('Подать заявку', '', async () => {
       await Api.call('POST', `/api/v1/applications/${a.id}/submit`); appPage(id);
@@ -203,9 +252,7 @@ async function appPage(id) {
       await Api.call('DELETE', `/api/v1/applications/${a.id}`);
       go('#/apps');
     }) : null,
-    act('Проверить полноту (модель)', 'secondary', async () => {
-      await Api.call('POST', `/api/v1/applications/${a.id}/completeness-check`, { headers: { 'Idempotency-Key': Api.uuid() } });
-    }),
+    check, refreshCheck,
   );
 
   const attachments = h('div', {},
@@ -230,8 +277,9 @@ async function appPage(id) {
         a.scores ? h('div', {}, 'Баллы') : null,
         a.scores ? h('div', {}, a.scores.map(s => `${s.title}: ${s.value}`).join('; ') || '—') : null,
       ),
-      actions, out),
+      actions, out, report),
     h('div', { class: 'card' }, attachments));
+  await showCheck(false, true);
 }
 
 function uploadForm(appId, done) {

@@ -10,7 +10,6 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
-import org.springframework.web.bind.annotation.RequestMethod
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import ru.spbstu.scholarship.applications.repo.ApplicationRepository
@@ -30,6 +29,7 @@ import java.util.UUID
 @RequestMapping("/api/v1")
 class ApplicationsController(
     private val service: ApplicationService,
+    private val checker: CompletenessChecker,
     private val repo: ApplicationRepository,
 ) {
     private fun require(user: AuthUser, p: Permission) {
@@ -100,16 +100,20 @@ class ApplicationsController(
         return ResponseEntity.status(HttpStatus.CREATED).body(service.requestUpload(user, id, body))
     }
 
-    /**
-     * OP-06 / OP-11 — проверка полноты языковой моделью. По условию ЛР3 интеграция с моделью
-     * не реализуется: эндпоинт оставлен заглушкой 501 (контейнер llm-orchestrator не развёрнут).
-     */
-    @RequestMapping("/applications/{id}/completeness-check", method = [RequestMethod.POST, RequestMethod.GET])
-    fun completeness(user: AuthUser, @PathVariable id: UUID): ResponseEntity<Map<String, String>> {
+    private fun visibleForCheck(user: AuthUser, id: UUID): ru.spbstu.scholarship.applications.repo.ApplicationRow {
         require(user, Permission.COMPLETENESS_REQUEST)
-        return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).body(mapOf(
-            "error" to "not_implemented",
-            "message" to "Проверка полноты языковой моделью в этой версии не реализована"))
+        return repo.findVisible(id, user.id, user.isApplicant(), user.isUnitScoped()) ?: throw Errors.notFound()
+    }
+
+    @PostMapping("/applications/{id}/completeness-check")
+    fun requestCompleteness(user: AuthUser, @PathVariable id: UUID): ResponseEntity<CheckReport> =
+        ResponseEntity.accepted().location(URI.create("/api/v1/applications/$id/completeness-check"))
+            .header(HttpHeaders.CACHE_CONTROL, "no-store").body(checker.request(visibleForCheck(user, id)))
+
+    @GetMapping("/applications/{id}/completeness-check")
+    fun completenessReport(user: AuthUser, @PathVariable id: UUID): ResponseEntity<CheckReport> {
+        visibleForCheck(user, id)
+        return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store").body(checker.latest(id))
     }
 
     /** OP-17 (D-11). GET /campaigns — кампании и критерии для форм клиента. */
